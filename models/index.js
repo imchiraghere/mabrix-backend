@@ -1,31 +1,45 @@
-import fs from "fs";
-import path from "path";
 import { createRequire } from "module";
-import { fileURLToPath, pathToFileURL } from "url";
 import Sequelize from "sequelize";
+import blogsModel from "./blogs.js";
+import capturingMomentsModel from "./capturing_moments.js";
+import mediaFilesModel from "./media_files.js";
+import pagesModel from "./pages.js";
+import portfoliosModel from "./portfolios.js";
+import productsModel from "./products.js";
+import schemesModel from "./schemes.js";
+import settingsModel from "./settings.js";
+import testimonialsModel from "./testimonials.js";
+import usersModel from "./users.js";
 
 const require = createRequire(import.meta.url);
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const basename = path.basename(__filename);
 
 const env = process.env.NODE_ENV || "development";
-const rawConfig = require("../config/config.cjs")[env];
+const configFile = require("../config/config.cjs");
+const rawConfig = configFile[env] || configFile.production || configFile.development;
 const config = { ...rawConfig, logging: false };
 
 const db = {};
 
-const sequelize = config.use_env_variable && process.env[config.use_env_variable]
-    ? new Sequelize(process.env[config.use_env_variable], config)
-    : new Sequelize(config.database, config.username, config.password, config);
+const sequelize =
+    config.use_env_variable && process.env[config.use_env_variable]
+        ? new Sequelize(process.env[config.use_env_variable], config)
+        : new Sequelize(config.database, config.username, config.password, config);
 
-const files = fs.readdirSync(__dirname).filter((file) => {
-    return file.indexOf(".") !== 0 && file !== basename && file.slice(-3) === ".js";
-});
+const modelFactories = [
+    blogsModel,
+    capturingMomentsModel,
+    mediaFilesModel,
+    pagesModel,
+    portfoliosModel,
+    productsModel,
+    schemesModel,
+    settingsModel,
+    testimonialsModel,
+    usersModel,
+];
 
-for (const file of files) {
-    const modelModule = await import(pathToFileURL(path.join(__dirname, file)).href);
-    const model = modelModule.default(sequelize, Sequelize.DataTypes);
+for (const factory of modelFactories) {
+    const model = factory(sequelize, Sequelize.DataTypes);
     db[model.name] = model;
 }
 

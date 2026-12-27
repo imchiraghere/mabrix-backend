@@ -1,15 +1,19 @@
-import createApp from "../app.js";
+let cachedAppPromise = null;
 
 export default async function handler(req, res) {
     try {
-        const app = await createApp();
+        if (!cachedAppPromise) {
+            cachedAppPromise = import("../app.js").then((mod) => mod.default());
+        }
+        const app = await cachedAppPromise;
         return app(req, res);
     } catch (error) {
+        cachedAppPromise = null;
         console.error("[vercel-api] Initialization error:", error);
         return res.status(500).json({
             status: "error",
             error: "API initialization failed",
-            details: process.env.NODE_ENV === "production" ? undefined : error.message,
+            message: error?.message || String(error),
         });
     }
 }
