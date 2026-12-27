@@ -35,7 +35,7 @@ const buildFileKey = (originalName, ext) => {
     .basename(originalName, path.extname(originalName))
     .replace(/[^a-zA-Z0-9_-]/g, "_")
     .toLowerCase();
-  return `raysteeds_${Date.now()}_${safeBase}${ext}`;
+  return `mabrix_${Date.now()}_${safeBase}${ext}`;
 };
 
 const putObject = ({ key, filePath, buffer, contentType, size }) =>

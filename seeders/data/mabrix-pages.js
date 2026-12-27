@@ -154,7 +154,7 @@ export const MABRIX_PAGES = [
           },
         ],
         model_heading: "How Our Partnership Works",
-        raysteeds_steps: [
+        mabrix_steps: [
           { title: "Audit & Benchmark", desc: "Deep review of analytics, search health, and ad accounts.", icon: "SearchIcon" },
           { title: "Channel Strategy", desc: "Prioritized roadmap aligned to revenue and lead goals.", icon: "LayersIcon" },
           { title: "Creative & Build", desc: "High-converting copy, ad creatives, and landing pages.", icon: "SparklesIcon" },

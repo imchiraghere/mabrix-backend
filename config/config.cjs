@@ -30,7 +30,7 @@ const base = process.env.DATABASE_URL
           port: Number(process.env.PG_PORT) || 5432,
           username: process.env.PG_USER || "postgres",
           password: process.env.PG_PASSWORD || "",
-          database: process.env.PG_DATABASE || "raysteeds_energy",
+          database: process.env.PG_DATABASE || "mabrix_digital",
           dialect: "postgres",
           ...sslOptions,
           pool,

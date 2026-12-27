@@ -1,7 +1,7 @@
 {
-  "name": "raysteeds-api",
+  "name": "mabrix-api",
   "version": "1.0.0",
-  "description": "Raysteeds Energy REST API with Express, PostgreSQL (Sequelize / pg), JWT & RBAC permissions",
+  "description": "MABRIX Digital Connect REST API with Express, PostgreSQL (Sequelize / pg), JWT & RBAC permissions",
   "main": "app.js",
   "type": "module",
   "scripts": {
@@ -17,15 +17,15 @@
     "db:setup:remote": "sequelize db:migrate && node seeders/seed-mabrix.js --allow-remote"
   },
   "keywords": [
-    "raysteeds",
-    "solar",
+    "mabrix",
+    "digital-marketing",
     "api",
     "express",
     "postgresql",
     "pg",
     "sequelize"
   ],
-  "author": "Raysteeds Energy Private Limited",
+  "author": "MABRIX Digital Connect",
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1161.0",

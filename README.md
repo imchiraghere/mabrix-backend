@@ -1,14 +1,14 @@
-# Raysteeds Energy API Backend
+# MABRIX Digital Connect API Backend
 
-**Centralized REST API powering the Raysteeds Energy digital ecosystem.**
+**Centralized REST API powering the MABRIX Digital Connect digital ecosystem.**
 
-A modular backend application developed for Raysteeds Energy Private Limited, providing structured APIs, database management, authentication, content management, customer inquiry handling, and integrations for the public website and administration panel.
+A modular backend application developed for MABRIX Digital Connect, providing structured APIs, database management, authentication, content management, customer inquiry handling, and integrations for the public website and administration panel.
 
 ---
 
 ## Overview
 
-Raysteeds Energy API is the central backend service connecting the company's digital platforms through a unified REST API architecture.
+MABRIX Digital Connect API is the central backend service connecting the company's digital platforms through a unified REST API architecture.
 
 The backend manages website content, business information, solar product catalogs, government schemes, customer inquiries, media assets, and administrative operations.
 
@@ -26,7 +26,7 @@ The backend manages website content, business information, solar product catalog
 ### System Architecture
 
 ```text
-                 RAYSTEEDS ENERGY ECOSYSTEM
+                 MABRIX DIGITAL CONNECT ECOSYSTEM
                             |
              +--------------+--------------+
              |                             |
@@ -144,7 +144,7 @@ Protected APIs consumed by the React administration panel.
 ## Project Structure
 
 ```text
-raysteeds-energy-api/
+mabrix-api/
 │
 ├── config/
 │   └── db.js
@@ -212,9 +212,9 @@ Ensure the following tools are installed:
 ### 1. Clone Repository
 
 ```bash
-git clone https://gitlab.com/raysteeds/raysteeds-energy-api.git
+git clone https://github.com/imchiraghere/mabrix-backend.git
 
-cd raysteeds-energy-api
+cd mabrix-api
 ```
 
 ### 2. Install Dependencies
@@ -251,7 +251,7 @@ API_PREFIX=/api
 # PostgreSQL
 PG_HOST=your_postgres_host
 PG_PORT=5432
-PG_DATABASE=raysteeds_energy
+PG_DATABASE=mabrix_digital
 PG_USER=your_db_user
 PG_PASSWORD=your_db_password
 PG_POOL_MAX=10
@@ -379,7 +379,7 @@ Deployment configuration should include:
 
 ## Related Applications
 
-The backend integrates with the following Raysteeds Energy applications:
+The backend integrates with the following MABRIX Digital Connect applications:
 
 - **Public Website:** Next.js-based customer-facing platform.
 - **Admin Panel:** React.js-based content and operations management platform.
@@ -390,11 +390,11 @@ The backend integrates with the following Raysteeds Energy applications:
 
 ## License & Ownership
 
-**Raysteeds Energy Private Limited**
+**MABRIX Digital Connect**
 
-Internal proprietary software developed for Raysteeds Energy's digital platforms and business operations.
+Internal proprietary software developed for MABRIX Digital Connect's digital platforms and business operations.
 
-Copyright © 2026 Raysteeds Energy Private Limited. All rights reserved.
+Copyright © 2026 MABRIX Digital Connect. All rights reserved.
 
 ---
 
