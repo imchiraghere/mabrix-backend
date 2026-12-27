@@ -1,0 +1,53 @@
+{
+  "name": "raysteeds-api",
+  "version": "1.0.0",
+  "description": "Raysteeds Energy REST API with Express, PostgreSQL (Sequelize / pg), JWT & RBAC permissions",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon --ignore tmp/ app.js",
+    "migrate": "sequelize db:migrate",
+    "migrate:undo": "sequelize db:migrate:undo",
+    "seed:admin": "node seeders/seed-local-admin.js",
+    "seed:mabrix": "node seeders/seed-mabrix.js",
+    "seed:all": "node seeders/seed-mabrix.js",
+    "seed:remote": "node seeders/seed-mabrix.js --allow-remote",
+    "db:setup": "sequelize db:migrate && node seeders/seed-mabrix.js",
+    "db:setup:remote": "sequelize db:migrate && node seeders/seed-mabrix.js --allow-remote"
+  },
+  "keywords": [
+    "raysteeds",
+    "solar",
+    "api",
+    "express",
+    "postgresql",
+    "pg",
+    "sequelize"
+  ],
+  "author": "Raysteeds Energy Private Limited",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1161.0",
+    "@aws-sdk/s3-request-presigner": "^3.1161.0",
+    "axios": "^1.21.0",
+    "bcryptjs": "^2.4.3",
+    "connect-timeout": "^1.9.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-fileupload": "^1.5.1",
+    "ffmpeg-static": "^5.3.0",
+    "http-errors": "^2.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "lodash": "^4.18.1",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.8",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9",
+    "sequelize-cli": "^6.6.5"
+  }
+}

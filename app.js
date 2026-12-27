@@ -1,0 +1,124 @@
+import express from "express";
+import cors from "cors";
+import upload from "express-fileupload";
+import http from "http";
+import path from "path";
+import dotEnv from "dotenv";
+import db from "./models/index.js";
+import { PORT, API_PREFIX, HTTP_STATUS, MEDIA } from "./services/const.js";
+import { FILE_MESSAGES } from "./services/messages.js";
+import { initMediaJobs } from "./services/media-jobs.js";
+import routes from "./routes/routes.js";
+import { errorHandler } from "./middlewares/error-handler.js";
+
+dotEnv.config();
+
+const IS_VERCEL = Boolean(process.env.VERCEL);
+
+function validateEnv() {
+    const required = ["JWT_SECRET"];
+    if (!process.env.DATABASE_URL) {
+        required.push("PG_HOST", "PG_DATABASE", "PG_USER");
+    }
+    const missing = required.filter((key) => !process.env[key]);
+    if (missing.length > 0) {
+        throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+    }
+}
+
+let cachedApp = null;
+let dbReadyPromise = null;
+
+export async function ensureDbConnection() {
+    if (!dbReadyPromise) {
+        dbReadyPromise = db.sequelize.authenticate().then(() => {
+            console.log("1. Database connection established successfully");
+        }).catch((err) => {
+            dbReadyPromise = null;
+            throw err;
+        });
+    }
+    return dbReadyPromise;
+}
+
+export async function createApp() {
+    if (cachedApp) return cachedApp;
+
+    validateEnv();
+    await ensureDbConnection();
+
+    console.log("2. Configuring express-server.");
+    if (!IS_VERCEL) {
+        await initMediaJobs();
+    }
+
+    const appInstance = express();
+    appInstance.use(cors({ origin: true, credentials: true, exposedHeaders: ["Content-Disposition"] }));
+    appInstance.use(express.json({ limit: "200mb" }));
+    appInstance.use(express.urlencoded({ limit: "200mb", extended: true }));
+    appInstance.use(
+        upload({
+            useTempFiles: true,
+            tempFileDir: path.join(MEDIA.TEMP_DIR, "uploads"),
+            createParentPath: true,
+            limits: { fileSize: Math.max(MEDIA.MAX_IMAGE_SIZE_MB, MEDIA.MAX_VIDEO_SIZE_MB) * 1024 * 1024 },
+            abortOnLimit: true,
+            limitHandler: (req, res) => res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: FILE_MESSAGES.FILE_TOO_LARGE }),
+        })
+    );
+
+    const apiPrefix = process.env.API_PREFIX || API_PREFIX || "/api/v1";
+
+    appInstance.get(["/health", `${apiPrefix}/health`], (req, res) => {
+        return res.status(HTTP_STATUS.OK).send({
+            status: "OK",
+            timestamp: new Date(),
+            service: "MABRIX Digital Connect API",
+            runtime: IS_VERCEL ? "vercel-serverless" : "node",
+        });
+    });
+
+    appInstance.use(apiPrefix, routes);
+
+    appInstance.get("/", (req, res) => {
+        return res.status(HTTP_STATUS.OK).send({
+            status: "success",
+            message: "Welcome to the MABRIX Digital Connect API",
+            version: "1.0.0",
+            environment: process.env.NODE_ENV || "development",
+            uptime: `${process.uptime().toFixed(1)}s`,
+            hint: `All data endpoints are located under the ${apiPrefix} prefix.`,
+        });
+    });
+
+    console.log("3. Configuring error handler");
+    appInstance.use((req, res) => {
+        return res.status(HTTP_STATUS.NOT_FOUND).send({
+            error: `Not found: ${req.method} ${req.url}`,
+        });
+    });
+    appInstance.use(errorHandler);
+
+    cachedApp = appInstance;
+    return appInstance;
+}
+
+if (!IS_VERCEL) {
+    createApp()
+        .then((appInstance) => {
+            console.log("4. Starting service.");
+            const port = process.env.PORT || PORT || 5001;
+            const apiPrefix = process.env.API_PREFIX || API_PREFIX || "/api/v1";
+            appInstance.set("port", port);
+            const server = http.createServer(appInstance);
+            server.on("listening", () => {
+                console.log(`API listening on port ${server.address().port} with prefix ${apiPrefix}`);
+            });
+            server.listen(port);
+        })
+        .catch((err) => {
+            console.error("API failed to initialize!", err);
+        });
+}
+
+export default createApp;
