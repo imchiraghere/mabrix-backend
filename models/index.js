@@ -1,4 +1,5 @@
 import { createRequire } from "module";
+import pg from "pg";
 import Sequelize from "sequelize";
 import blogsModel from "./blogs.js";
 import capturingMomentsModel from "./capturing_moments.js";
@@ -16,7 +17,7 @@ const require = createRequire(import.meta.url);
 const env = process.env.NODE_ENV || "development";
 const configFile = require("../config/config.cjs");
 const rawConfig = configFile[env] || configFile.production || configFile.development;
-const config = { ...rawConfig, logging: false };
+const config = { ...rawConfig, logging: false, dialectModule: pg };
 
 const db = {};
 
