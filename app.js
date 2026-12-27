@@ -10,6 +10,7 @@ import { FILE_MESSAGES } from "./services/messages.js";
 import { initMediaJobs } from "./services/media-jobs.js";
 import routes from "./routes/routes.js";
 import { errorHandler } from "./middlewares/error-handler.js";
+import { renderDefaultPage } from "./utils/default-page.js";
 
 dotEnv.config();
 
@@ -81,14 +82,28 @@ export async function createApp() {
     appInstance.use(apiPrefix, routes);
 
     appInstance.get("/", (req, res) => {
-        return res.status(HTTP_STATUS.OK).send({
+        const meta = {
             status: "success",
             message: "Welcome to the MABRIX Digital Connect API",
             version: "1.0.0",
             environment: process.env.NODE_ENV || "development",
+            runtime: IS_VERCEL ? "vercel-serverless" : "node",
             uptime: `${process.uptime().toFixed(1)}s`,
             hint: `All data endpoints are located under the ${apiPrefix} prefix.`,
-        });
+        };
+
+        if (req.accepts("html")) {
+            return res.status(HTTP_STATUS.OK).type("html").send(
+                renderDefaultPage({
+                    apiPrefix,
+                    environment: meta.environment,
+                    uptimeSeconds: process.uptime().toFixed(1),
+                    runtime: meta.runtime,
+                })
+            );
+        }
+
+        return res.status(HTTP_STATUS.OK).send(meta);
     });
 
     console.log("3. Configuring error handler");
