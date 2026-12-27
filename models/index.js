@@ -1,56 +1,30 @@
-import { createRequire } from "module";
-import pg from "pg";
-import Sequelize from "sequelize";
-import blogsModel from "./blogs.js";
-import capturingMomentsModel from "./capturing_moments.js";
-import mediaFilesModel from "./media_files.js";
-import pagesModel from "./pages.js";
-import portfoliosModel from "./portfolios.js";
-import productsModel from "./products.js";
-import schemesModel from "./schemes.js";
-import settingsModel from "./settings.js";
-import testimonialsModel from "./testimonials.js";
-import usersModel from "./users.js";
+import mongoose from "mongoose";
+import { connectMongo, disconnectMongo } from "../config/db.js";
+import blogs from "./blogs.js";
+import capturing_moments from "./capturing_moments.js";
+import media_files from "./media_files.js";
+import pages from "./pages.js";
+import portfolios from "./portfolios.js";
+import products from "./products.js";
+import schemes from "./schemes.js";
+import settings from "./settings.js";
+import testimonials from "./testimonials.js";
+import users from "./users.js";
 
-const require = createRequire(import.meta.url);
-
-const env = process.env.NODE_ENV || "development";
-const configFile = require("../config/config.cjs");
-const rawConfig = configFile[env] || configFile.production || configFile.development;
-const config = { ...rawConfig, logging: false, dialectModule: pg };
-
-const db = {};
-
-const sequelize =
-    config.use_env_variable && process.env[config.use_env_variable]
-        ? new Sequelize(process.env[config.use_env_variable], config)
-        : new Sequelize(config.database, config.username, config.password, config);
-
-const modelFactories = [
-    blogsModel,
-    capturingMomentsModel,
-    mediaFilesModel,
-    pagesModel,
-    portfoliosModel,
-    productsModel,
-    schemesModel,
-    settingsModel,
-    testimonialsModel,
-    usersModel,
-];
-
-for (const factory of modelFactories) {
-    const model = factory(sequelize, Sequelize.DataTypes);
-    db[model.name] = model;
-}
-
-Object.keys(db).forEach((modelName) => {
-    if (db[modelName].associate) {
-        db[modelName].associate(db);
-    }
-});
-
-db.sequelize = sequelize;
-db.Sequelize = Sequelize;
+const db = {
+    mongoose,
+    connect: connectMongo,
+    disconnect: disconnectMongo,
+    blogs,
+    capturing_moments,
+    media_files,
+    pages,
+    portfolios,
+    products,
+    schemes,
+    settings,
+    testimonials,
+    users,
+};
 
 export default db;

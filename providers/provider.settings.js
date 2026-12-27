@@ -11,17 +11,18 @@ const resolveSection = (name) => SETTINGS_SECTION_ALIASES[name] || name;
 
 const toSettingsDocument = (record) => {
     if (!record) return null;
-    const document = { id: record.id, key: record.key };
+    const obj = typeof record.toJSON === "function" ? record.toJSON() : record;
+    const document = { id: obj.id || String(obj._id), key: obj.key };
     SETTINGS_SECTIONS.forEach((section) => {
-        document[section] = record[section] || {};
+        document[section] = obj[section] || {};
     });
-    document.created_at = record.created_at;
-    document.updated_at = record.updated_at;
+    document.created_at = obj.created_at;
+    document.updated_at = obj.updated_at;
     return document;
 };
 
 export const getSettings = async () => {
-    const record = await settings.findOne({ where: { key: SETTINGS_KEY } });
+    const record = await settings.findOne({ key: SETTINGS_KEY });
     return toSettingsDocument(record);
 };
 
@@ -36,11 +37,23 @@ export const updateSettings = async ({ payload }) => {
 
     const normalized = normalizeSettings(values);
 
-    const [record] = await settings.findOrCreate({
-        where: { key: SETTINGS_KEY },
-        defaults: { key: SETTINGS_KEY, created_by: user_id },
-    });
-    await record.update({ ...normalized, updated_by: user_id });
+    let record = await settings.findOne({ key: SETTINGS_KEY });
+    if (!record) {
+        record = await settings.create({
+            key: SETTINGS_KEY,
+            ...normalized,
+            created_by: user_id,
+            updated_by: user_id,
+        });
+    } else {
+        for (const [key, value] of Object.entries(normalized)) {
+            record[key] = value;
+            record.markModified(key);
+        }
+        record.updated_by = user_id;
+        await record.save();
+    }
+
     if (Array.isArray(normalized.header?.pages)) {
         await syncCustomPagesFromNavItems(normalized.header.pages, user_id);
     }

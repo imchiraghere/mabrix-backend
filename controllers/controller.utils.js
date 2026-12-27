@@ -1,8 +1,7 @@
 import axios from "axios";
 import fs from "fs/promises";
 import path from "path";
-import * as r2 from "../services/file-uploader.js";
-import { uploadMediaFile, uploadLocalMediaFile } from "../services/imagekit-storage.js";
+import { uploadMediaFile, uploadLocalMediaFile, resolveImageKitUrl } from "../services/imagekit-storage.js";
 import { HTTP_STATUS, MEDIA } from "../services/const.js";
 import { FILE_MESSAGES } from "../services/messages.js";
 import { getMaxBytes, getMediaKind } from "../services/media-utils.js";
@@ -12,13 +11,14 @@ const removeTempFile = (file) => file?.tempFilePath && fs.rm(file.tempFilePath, 
 
 const uploadResponse = (data, extra = {}) => ({
     message: FILE_MESSAGES.UPLOAD_SUCCESS,
-    file_url: data.file_key,
-    url: data.file_url,
-    direct_url: data.direct_url,
+    file_url: data.url,
+    url: data.url,
+    direct_url: data.url,
     data: {
-        file_url: data.file_key,
-        url: data.file_url,
-        direct_url: data.direct_url,
+        file_url: data.url,
+        file_key: data.file_key,
+        url: data.url,
+        direct_url: data.url,
         ...extra,
     },
 });
@@ -38,13 +38,8 @@ export const uploadImage = async (req, res, next) => {
             return res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).send({ error: FILE_MESSAGES.FILE_TOO_LARGE });
         }
 
-        const data = await uploadMediaFile(file);
-        const normalized = {
-            file_key: data.storage_provider === "imagekit" ? data.url : data.file_key,
-            file_url: data.url,
-            direct_url: data.url,
-        };
-        return res.status(HTTP_STATUS.OK).send(uploadResponse(normalized));
+        const data = await uploadMediaFile(file, req.body?.folder);
+        return res.status(HTTP_STATUS.OK).send(uploadResponse(data));
     } catch (error) {
         next(error);
     } finally {
@@ -121,14 +116,9 @@ export const uploadProcess = async (req, res, next) => {
         }
 
         const { original_size, final_size, saved_percent } = toPublic(job);
-        const data = await uploadLocalMediaFile(getOutput(job));
+        const data = await uploadLocalMediaFile(getOutput(job), req.body?.folder);
         await removeJob(job.id);
-        const normalized = {
-            file_key: data.storage_provider === "imagekit" ? data.url : data.file_key,
-            file_url: data.url,
-            direct_url: data.url,
-        };
-        return res.status(HTTP_STATUS.OK).send(uploadResponse(normalized, { original_size, final_size, saved_percent }));
+        return res.status(HTTP_STATUS.OK).send(uploadResponse(data, { original_size, final_size, saved_percent }));
     } catch (error) {
         next(error);
     }
@@ -149,13 +139,11 @@ export const cancelProcess = async (req, res, next) => {
 
 export const getFileSignedUrl = async (req, res, next) => {
     try {
-        const { file_url, download, filename } = req.query;
+        const { file_url } = req.query;
         if (!file_url) {
             return res.status(HTTP_STATUS.BAD_REQUEST).send({ error: FILE_MESSAGES.FILE_URL_REQUIRED });
         }
-        const isDownload = download === "true" || download === "1";
-        const isAbsoluteUrl = /^https?:\/\//i.test(file_url);
-        const url = isAbsoluteUrl ? file_url : await r2.getSignedUrl(file_url, isDownload, filename);
+        const url = await resolveImageKitUrl(file_url);
         return res.status(HTTP_STATUS.OK).send({ file_url: url, url });
     } catch (error) {
         next(error);
@@ -169,8 +157,7 @@ export const getFileContent = async (req, res, next) => {
             return res.status(HTTP_STATUS.BAD_REQUEST).send({ error: FILE_MESSAGES.FILE_URL_REQUIRED });
         }
         const isDownload = download === "true" || download === "1";
-        const isAbsoluteUrl = /^https?:\/\//i.test(file_url);
-        const url = isAbsoluteUrl ? file_url : await r2.getSignedUrl(file_url, isDownload, filename);
+        const url = await resolveImageKitUrl(file_url);
 
         const response = await axios.get(url, { responseType: "arraybuffer", validateStatus: null });
         if (response.status >= HTTP_STATUS.BAD_REQUEST) {

@@ -1,6 +1,6 @@
 import fs from "fs/promises";
-import { Op } from "sequelize";
 import db from "../models/index.js";
+import { caseInsensitiveContains, isValidObjectId } from "../models/schema-helpers.js";
 import { HTTP_STATUS } from "../services/const.js";
 import { uploadMediaFile, deleteMediaFile } from "../services/imagekit-storage.js";
 import {
@@ -64,47 +64,41 @@ export const deleteStorageConfig = async (req, res, next) => {
 export const listMediaFiles = async (req, res, next) => {
   try {
     const { category, search, folder, sort = "newest" } = req.query || {};
-    const where = {};
+    const filter = {};
 
     if (category && category !== "all") {
       const cats = String(category)
         .split(",")
         .map((c) => c.trim().toLowerCase())
         .filter(Boolean);
-      if (cats.length === 1) where.category = cats[0];
-      else if (cats.length > 1) where.category = { [Op.in]: cats };
+      if (cats.length === 1) filter.category = cats[0];
+      else if (cats.length > 1) filter.category = { $in: cats };
     }
 
     if (folder && folder !== "all") {
-      where.folder = folder;
+      filter.folder = folder;
     }
 
     if (search && String(search).trim()) {
-      const q = `%${String(search).trim()}%`;
-      where[Op.or] = [
-        { name: { [Op.iLike]: q } },
-        { original_name: { [Op.iLike]: q } },
-        { alt_text: { [Op.iLike]: q } },
-        { description: { [Op.iLike]: q } },
+      const rx = caseInsensitiveContains(search);
+      filter.$or = [
+        { name: rx },
+        { original_name: rx },
+        { alt_text: rx },
+        { description: rx },
       ];
     }
 
-    const orderMap = {
-      newest: [["created_at", "DESC"]],
-      oldest: [["created_at", "ASC"]],
-      name: [["name", "ASC"]],
-      size: [["size", "DESC"]],
+    const sortMap = {
+      newest: { created_at: -1 },
+      oldest: { created_at: 1 },
+      name: { name: 1 },
+      size: { size: -1 },
     };
 
     const [items, allRows, cfg] = await Promise.all([
-      db.media_files.findAll({
-        where,
-        order: orderMap[sort] || orderMap.newest,
-      }),
-      db.media_files.findAll({
-        attributes: ["category", "size"],
-        raw: true,
-      }),
+      db.media_files.find(filter).sort(sortMap[sort] || sortMap.newest),
+      db.media_files.find({}, { category: 1, size: 1 }).lean(),
       getMaskedStorageConfig(),
     ]);
 
@@ -125,7 +119,7 @@ export const listMediaFiles = async (req, res, next) => {
     }
 
     return res.status(HTTP_STATUS.OK).send({
-      data: items,
+      data: items.map((item) => item.toJSON()),
       summary,
       storage_provider: cfg.storage_provider,
       imagekit_configured: cfg.imagekit_configured,
@@ -163,7 +157,7 @@ export const uploadMedia = async (req, res, next) => {
         created_by: userId,
         updated_by: userId,
       });
-      created.push(row);
+      created.push(row.toJSON());
     }
 
     const cfg = await getMaskedStorageConfig();
@@ -184,24 +178,29 @@ export const uploadMedia = async (req, res, next) => {
 
 export const updateMedia = async (req, res, next) => {
   try {
-    const record = await db.media_files.findByPk(req.params.id);
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(HTTP_STATUS.NOT_FOUND).send({ error: "Media file not found." });
+    }
+    const record = await db.media_files.findById(req.params.id);
     if (!record) {
       return res.status(HTTP_STATUS.NOT_FOUND).send({ error: "Media file not found." });
     }
 
     const { name, alt_text, description, folder, tags } = req.body || {};
-    await record.update({
-      ...(name !== undefined ? { name: String(name).trim() || record.name } : {}),
-      ...(alt_text !== undefined ? { alt_text } : {}),
-      ...(description !== undefined ? { description } : {}),
-      ...(folder !== undefined ? { folder } : {}),
-      ...(Array.isArray(tags) ? { tags } : {}),
-      updated_by: req.jwtData?.user_id || null,
-    });
+    if (name !== undefined) record.name = String(name).trim() || record.name;
+    if (alt_text !== undefined) record.alt_text = alt_text;
+    if (description !== undefined) record.description = description;
+    if (folder !== undefined) record.folder = folder;
+    if (Array.isArray(tags)) {
+      record.tags = tags;
+      record.markModified("tags");
+    }
+    record.updated_by = req.jwtData?.user_id || null;
+    await record.save();
 
     return res.status(HTTP_STATUS.OK).send({
       message: "Media details updated successfully.",
-      data: record,
+      data: record.toJSON(),
     });
   } catch (error) {
     next(error);
@@ -210,13 +209,16 @@ export const updateMedia = async (req, res, next) => {
 
 export const deleteMedia = async (req, res, next) => {
   try {
-    const record = await db.media_files.findByPk(req.params.id);
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(HTTP_STATUS.NOT_FOUND).send({ error: "Media file not found." });
+    }
+    const record = await db.media_files.findById(req.params.id);
     if (!record) {
       return res.status(HTTP_STATUS.NOT_FOUND).send({ error: "Media file not found." });
     }
 
     await deleteMediaFile(record);
-    await record.destroy();
+    await record.softDelete();
 
     return res.status(HTTP_STATUS.OK).send({
       message: "Media file deleted successfully.",

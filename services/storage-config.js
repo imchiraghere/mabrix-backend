@@ -49,7 +49,7 @@ const maskKey = (value) => {
  */
 export async function getActiveImageKitCredentials() {
   try {
-    const row = await db.settings.findOne({ where: { key: SETTINGS_KEY } });
+    const row = await db.settings.findOne({ key: SETTINGS_KEY });
     const cfg = row?.company || {};
     if (cfg.public_key && cfg.url_endpoint && cfg.encrypted_private_key) {
       const privateKey = decryptSecret(cfg.encrypted_private_key);
@@ -89,7 +89,7 @@ export async function getMaskedStorageConfig() {
   const active = await getActiveImageKitCredentials();
   if (!active) {
     return {
-      storage_provider: "s3",
+      storage_provider: "imagekit",
       imagekit_configured: false,
       source: "none",
       public_key: "",
@@ -127,7 +127,7 @@ export async function saveImageKitCredentials({
     throw new Error("Public Key and URL Endpoint are required.");
   }
 
-  let row = await db.settings.findOne({ where: { key: SETTINGS_KEY } });
+  let row = await db.settings.findOne({ key: SETTINGS_KEY });
   const existing = row?.company || {};
 
   let encryptedPrivate = existing.encrypted_private_key || null;
@@ -149,7 +149,10 @@ export async function saveImageKitCredentials({
   };
 
   if (row) {
-    await row.update({ company: payload, updated_by: user_id });
+    row.company = payload;
+    row.updated_by = user_id;
+    row.markModified("company");
+    await row.save();
   } else {
     await db.settings.create({
       key: SETTINGS_KEY,
@@ -163,9 +166,9 @@ export async function saveImageKitCredentials({
 }
 
 export async function clearImageKitCredentials() {
-  const row = await db.settings.findOne({ where: { key: SETTINGS_KEY } });
+  const row = await db.settings.findOne({ key: SETTINGS_KEY });
   if (row) {
-    await row.destroy({ force: true });
+    await db.settings.deleteOne({ _id: row._id });
   }
   return getMaskedStorageConfig();
 }

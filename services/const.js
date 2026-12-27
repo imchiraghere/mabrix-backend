@@ -57,20 +57,18 @@ export const ERROR_STATUS_TYPES = Object.freeze({
 });
 
 export const ERROR_NAMES = Object.freeze({
-  SEQUELIZE_UNIQUE_CONSTRAINT_ERROR: "SequelizeUniqueConstraintError",
-  SEQUELIZE_VALIDATION_ERROR: "SequelizeValidationError",
-  SEQUELIZE_FOREIGN_KEY_CONSTRAINT_ERROR: "SequelizeForeignKeyConstraintError",
+  MONGO_VALIDATION_ERROR: "ValidationError",
+  MONGO_CAST_ERROR: "CastError",
+  MONGO_SERVER_ERROR: "MongoServerError",
 });
 
-export const SEQUELIZE_ERROR_STATUS = Object.freeze({
-  [ERROR_NAMES.SEQUELIZE_UNIQUE_CONSTRAINT_ERROR]: HTTP_STATUS.CONFLICT,
-  [ERROR_NAMES.SEQUELIZE_VALIDATION_ERROR]: HTTP_STATUS.BAD_REQUEST,
-  [ERROR_NAMES.SEQUELIZE_FOREIGN_KEY_CONSTRAINT_ERROR]: HTTP_STATUS.BAD_REQUEST,
+export const MONGO_ERROR_STATUS = Object.freeze({
+  [ERROR_NAMES.MONGO_VALIDATION_ERROR]: HTTP_STATUS.BAD_REQUEST,
+  [ERROR_NAMES.MONGO_CAST_ERROR]: HTTP_STATUS.BAD_REQUEST,
 });
 
-export const SQLSTATE_CLASS_STATUS = Object.freeze({
-  "22": HTTP_STATUS.BAD_REQUEST,
-  "23": HTTP_STATUS.BAD_REQUEST,
+export const MONGO_ERROR_CODE_STATUS = Object.freeze({
+  11000: HTTP_STATUS.CONFLICT,
 });
 
 export const PAGINATION = Object.freeze({
@@ -188,16 +186,6 @@ export const ROLE_PERMISSIONS = Object.freeze({
   [USER_ROLES.VIEWER]: [PERMISSIONS.VIEW_DASHBOARD],
 });
 
-export const S3_BUCKET = Object.freeze({
-  ACCESS_KEY: process.env.S3_ACCESS_KEY,
-  SECRET_KEY: process.env.S3_SECRET_KEY,
-  BUCKET_NAME: process.env.S3_BUCKET_NAME,
-  REGION: process.env.S3_REGION,
-  ENDPOINT: process.env.S3_ENDPOINT,
-  BASE_URL: `${(process.env.S3_ENDPOINT || "").replace(/\/+$/, "")}/`,
-  FORCE_PATH_STYLE: String(process.env.S3_FORCE_PATH_STYLE ?? "true") !== "false",
-  SIGNATURE_VERSION: "v4",
-});
 
 export const MEDIA = Object.freeze({
   MAX_IMAGE_SIZE_MB: 50,

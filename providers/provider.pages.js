@@ -1,15 +1,27 @@
-import { Op } from "sequelize";
 import models from "../models/index.js";
 import AppError from "../utils/AppError.js";
-import { ENUMS, HTTP_STATUS, KEY_FIELDS, PAGE_KEYS, PAGE_SLUGS } from "../services/const.js";
+import { ENUMS, HTTP_STATUS, PAGE_KEYS, PAGE_SLUGS } from "../services/const.js";
 import { PAGE_MESSAGES } from "../services/messages.js";
 import { flattenRecords, joinTitle } from "../services/helper.js";
 
 const { pages, blogs, products, schemes, portfolios, testimonials } = models;
 
-const RESERVED_KEYS = new Set(["slug_url", "id", "_id", "__v", "key", "page_key", "createdAt", "updatedAt", "created_at", "updated_at", "seo", "sectionStatus"]);
+const RESERVED_KEYS = new Set([
+    "slug_url",
+    "id",
+    "_id",
+    "__v",
+    "key",
+    "page_key",
+    "createdAt",
+    "updatedAt",
+    "created_at",
+    "updated_at",
+    "seo",
+    "sectionStatus",
+]);
 
-// Home sections that are filled from the dedicated tables and must never be stored on the home row.
+// Home sections that are filled from the dedicated collections and must never be stored on the home doc.
 const DERIVED_SECTION_KEYS = {
     latestBlogs: ["blogs"],
     govSchemes: ["schemes"],
@@ -19,26 +31,57 @@ const DERIVED_SECTION_KEYS = {
     portfolioSlider: ["cards", "items"],
 };
 
-// Light-weight columns for the home page cards. The number of cards comes from the `count` of each home section.
-const HOME_ATTRIBUTES = {
-    blogs: ["id", "slug_url", "title", "title_dark", "title_light", "bg_img", "date", "category", "desc", "status"],
-    products: ["id", "slug_url", "title", "title_dark", "title_light", "category", "badge", "capacityRange", "warranty", "card_cta_text", "card_cta_icon", "cardImage", "shortDesc", "desc", "status"],
-    schemes: ["id", "slug_url", "title", "title_dark", "title_light", "category", "badge", "tag_title", "subsidyHighlight", "targetAudience", "card_cta_text", "card_cta_icon", "cardImage", "shortDesc", "desc"],
-    portfolios: ["id", "name", "capacity", "location", "img", "type", "client", "year", "desc"],
-    testimonials: ["id", "title", "role", "rating", "review", "image", "alt"],
+// Light-weight fields for the home page cards. The number of cards comes from the `count` of each home section.
+const HOME_PROJECTIONS = {
+    blogs: { slug_url: 1, title: 1, title_dark: 1, title_light: 1, bg_img: 1, date: 1, category: 1, desc: 1, status: 1 },
+    products: {
+        slug_url: 1,
+        title: 1,
+        title_dark: 1,
+        title_light: 1,
+        category: 1,
+        badge: 1,
+        capacityRange: 1,
+        warranty: 1,
+        card_cta_text: 1,
+        card_cta_icon: 1,
+        cardImage: 1,
+        shortDesc: 1,
+        desc: 1,
+        status: 1,
+    },
+    schemes: {
+        slug_url: 1,
+        title: 1,
+        title_dark: 1,
+        title_light: 1,
+        category: 1,
+        badge: 1,
+        tag_title: 1,
+        subsidyHighlight: 1,
+        targetAudience: 1,
+        card_cta_text: 1,
+        card_cta_icon: 1,
+        cardImage: 1,
+        shortDesc: 1,
+        desc: 1,
+    },
+    portfolios: { name: 1, capacity: 1, location: 1, img: 1, type: 1, client: 1, year: 1, desc: 1 },
+    testimonials: { title: 1, role: 1, rating: 1, review: 1, image: 1, alt: 1 },
 };
 
 const toPageDocument = (record) => {
     if (!record) return null;
+    const obj = typeof record.toJSON === "function" ? record.toJSON() : record;
     return {
-        id: record.id,
-        page_key: record.page_key,
-        slug_url: record.slug_url,
-        ...record.sections,
-        seo: record.seo || {},
-        sectionStatus: record.section_status || {},
-        created_at: record.created_at,
-        updated_at: record.updated_at,
+        id: obj.id || String(obj._id),
+        page_key: obj.page_key,
+        slug_url: obj.slug_url,
+        ...(obj.sections || {}),
+        seo: obj.seo || {},
+        sectionStatus: obj.section_status || {},
+        created_at: obj.created_at,
+        updated_at: obj.updated_at,
     };
 };
 
@@ -66,12 +109,12 @@ const assertPageKey = (page_key) => {
 
 export const getPage = async (page_key) => {
     assertPageKey(page_key);
-    const record = await pages.findOne({ where: { page_key } });
+    const record = await pages.findOne({ page_key });
     return toPageDocument(record);
 };
 
 /**
- * Creates or updates a page. Top-level sections are replaced one by one (shallow merge of the sections JSONB),
+ * Creates or updates a page. Top-level sections are replaced one by one (shallow merge of the sections object),
  * `seo` is replaced when provided and `sectionStatus` flags are merged key by key.
  */
 export const upsertPage = async ({ page_key, payload, user_id = null }) => {
@@ -83,16 +126,31 @@ export const upsertPage = async ({ page_key, payload, user_id = null }) => {
         });
     }
 
-    const [record] = await pages.findOrCreate({
-        where: { page_key },
-        defaults: { page_key, slug_url: PAGE_SLUGS[page_key], created_by: user_id },
-    });
-    await record.update({
-        sections: { ...(record.sections || {}), ...sections },
-        ...(seo !== undefined && { seo }),
-        ...(section_status !== undefined && { section_status: { ...(record.section_status || {}), ...section_status } }),
-        updated_by: user_id,
-    });
+    let record = await pages.findOne({ page_key });
+    if (!record) {
+        record = await pages.create({
+            page_key,
+            slug_url: PAGE_SLUGS[page_key],
+            sections,
+            ...(seo !== undefined && { seo }),
+            ...(section_status !== undefined && { section_status }),
+            created_by: user_id,
+            updated_by: user_id,
+        });
+    } else {
+        record.sections = { ...(record.sections || {}), ...sections };
+        record.markModified("sections");
+        if (seo !== undefined) {
+            record.seo = seo;
+            record.markModified("seo");
+        }
+        if (section_status !== undefined) {
+            record.section_status = { ...(record.section_status || {}), ...section_status };
+            record.markModified("section_status");
+        }
+        record.updated_by = user_id;
+        await record.save();
+    }
     return toPageDocument(record);
 };
 
@@ -101,13 +159,11 @@ export const patchPageSection = async ({ page_key, section, payload, user_id }) 
     return await upsertPage({ page_key, payload: body, user_id });
 };
 
-const listLight = async ({ model, attributes, count }) => {
-    const rows = await model.findAll({
-        where: { status: ENUMS.PUBLISH_STATUS.PUBLISHED },
-        attributes,
-        order: [["sort_order", KEY_FIELDS.SORT.ASC], [KEY_FIELDS.ID, KEY_FIELDS.SORT.ASC]],
-        limit: count,
-    });
+const listLight = async ({ model, projection, count }) => {
+    const rows = await model
+        .find({ status: ENUMS.PUBLISH_STATUS.PUBLISHED }, projection)
+        .sort({ sort_order: 1, _id: 1 })
+        .limit(count);
     return flattenRecords(rows);
 };
 
@@ -117,7 +173,7 @@ const toCount = (value, fallback) => {
 };
 
 /**
- * Home page = the JSONB sections of the `home` row + light-weight card lists from the dedicated tables.
+ * Home page = the sections of the `home` doc + light-weight card lists from the dedicated collections.
  * Counts are controlled from the admin panel (`count` on each section): default 3 blogs, 3 schemes, 6 products.
  */
 export const getHomePage = async () => {
@@ -126,11 +182,11 @@ export const getHomePage = async () => {
 
     const schemeKey = home.govSchemes || !home.home_schemes ? "govSchemes" : "home_schemes";
     const [blogRows, schemeRows, productRows, testimonialRows, portfolioRows] = await Promise.all([
-        listLight({ model: blogs, attributes: HOME_ATTRIBUTES.blogs, count: toCount(home.latestBlogs?.count, 3) }),
-        listLight({ model: schemes, attributes: HOME_ATTRIBUTES.schemes, count: toCount(home[schemeKey]?.count, 3) }),
-        listLight({ model: products, attributes: HOME_ATTRIBUTES.products, count: toCount(home.productsSection?.count, 6) }),
-        listLight({ model: testimonials, attributes: HOME_ATTRIBUTES.testimonials, count: toCount(home.testimonialsSlider?.count, 8) }),
-        listLight({ model: portfolios, attributes: HOME_ATTRIBUTES.portfolios, count: toCount(home.portfolioSlider?.count, 8) }),
+        listLight({ model: blogs, projection: HOME_PROJECTIONS.blogs, count: toCount(home.latestBlogs?.count, 3) }),
+        listLight({ model: schemes, projection: HOME_PROJECTIONS.schemes, count: toCount(home[schemeKey]?.count, 3) }),
+        listLight({ model: products, projection: HOME_PROJECTIONS.products, count: toCount(home.productsSection?.count, 6) }),
+        listLight({ model: testimonials, projection: HOME_PROJECTIONS.testimonials, count: toCount(home.testimonialsSlider?.count, 8) }),
+        listLight({ model: portfolios, projection: HOME_PROJECTIONS.portfolios, count: toCount(home.portfolioSlider?.count, 8) }),
     ]);
 
     const latestBlogs = blogRows.map((b) => ({ ...b, title: joinTitle(b.title_dark, b.title_light, b.title) }));
@@ -270,10 +326,7 @@ const buildDefaultCustomPage = (slug, label = "") => {
 };
 
 export const listCustomPages = async () => {
-    const rows = await pages.findAll({
-        where: { page_key: { [Op.like]: "custom:%" } },
-        order: [[KEY_FIELDS.ID, KEY_FIELDS.SORT.ASC]],
-    });
+    const rows = await pages.find({ page_key: { $regex: "^custom:" } }).sort({ _id: 1 });
     return rows.map((row) => ({
         ...toPageDocument(row),
         slug: row.page_key.replace(/^custom:/, ""),
@@ -284,7 +337,7 @@ export const listCustomPages = async () => {
 export const getCustomPage = async (rawSlug, { publicOnly = false } = {}) => {
     const slug = normalizeCustomSlug(rawSlug);
     if (!slug) return null;
-    const record = await pages.findOne({ where: { page_key: `custom:${slug}` } });
+    const record = await pages.findOne({ page_key: `custom:${slug}` });
     if (!record) return null;
     const doc = toPageDocument(record);
     if (publicOnly && doc?.sectionStatus?.page === false) return null;
@@ -299,9 +352,9 @@ export const upsertCustomPage = async ({ slug: rawSlug, payload = {}, user_id = 
     const { sections, seo, section_status } = splitPage(payload);
     const defaults = buildDefaultCustomPage(slug, payload.title);
 
-    const [record, created] = await pages.findOrCreate({
-        where: { page_key },
-        defaults: {
+    let record = await pages.findOne({ page_key });
+    if (!record) {
+        record = await pages.create({
             page_key,
             slug_url: `/${slug}`,
             title: payload.title || defaults.title,
@@ -309,33 +362,35 @@ export const upsertCustomPage = async ({ slug: rawSlug, payload = {}, user_id = 
             sections: Object.keys(sections).length ? sections : defaults.sections,
             section_status: section_status || defaults.section_status,
             created_by: user_id,
-        },
-    });
-
-    if (!created) {
-        await record.update({
-            ...(payload.title !== undefined && { title: payload.title }),
-            sections: { ...(record.sections || {}), ...sections },
-            ...(seo !== undefined && { seo }),
-            ...(section_status !== undefined && {
-                section_status: { ...(record.section_status || {}), ...section_status },
-            }),
             updated_by: user_id,
         });
+    } else {
+        if (payload.title !== undefined) record.title = payload.title;
+        record.sections = { ...(record.sections || {}), ...sections };
+        record.markModified("sections");
+        if (seo !== undefined) {
+            record.seo = seo;
+            record.markModified("seo");
+        }
+        if (section_status !== undefined) {
+            record.section_status = { ...(record.section_status || {}), ...section_status };
+            record.markModified("section_status");
+        }
+        record.updated_by = user_id;
+        await record.save();
     }
 
     return { ...toPageDocument(record), slug, title: record.title || toTitleFromSlug(slug) };
 };
 
 export const listTrashedCustomPages = async () => {
-    const rows = await pages.findAll({
-        where: {
-            page_key: { [Op.like]: "custom:%" },
-            deleted_at: { [Op.not]: null },
-        },
-        paranoid: false,
-        order: [["deleted_at", "DESC"]],
-    });
+    const rows = await pages
+        .find({
+            page_key: { $regex: "^custom:" },
+            deleted_at: { $ne: null },
+        })
+        .setOptions({ includeDeleted: true })
+        .sort({ deleted_at: -1 });
     return rows.map((record) => {
         const slug = String(record.page_key || "").replace(/^custom:/, "");
         return {
@@ -350,10 +405,7 @@ export const listTrashedCustomPages = async () => {
 export const restoreCustomPage = async (rawSlug) => {
     const slug = normalizeCustomSlug(rawSlug);
     if (!slug) throw new AppError("Invalid custom page slug.", HTTP_STATUS.BAD_REQUEST);
-    const record = await pages.findOne({
-        where: { page_key: `custom:${slug}` },
-        paranoid: false,
-    });
+    const record = await pages.findOne({ page_key: `custom:${slug}` }).setOptions({ includeDeleted: true });
     if (!record) throw new AppError("Trashed page not found.", HTTP_STATUS.NOT_FOUND);
     await record.restore();
     return {
@@ -367,11 +419,18 @@ export const restoreCustomPage = async (rawSlug) => {
 export const deleteCustomPage = async (rawSlug, { permanent = false } = {}) => {
     const slug = normalizeCustomSlug(rawSlug);
     if (!slug) throw new AppError("Invalid custom page slug.", HTTP_STATUS.BAD_REQUEST);
-    const deleted = await pages.destroy({
-        where: { page_key: `custom:${slug}` },
-        force: Boolean(permanent),
-    });
-    return { deleted: Boolean(deleted), slug, permanent: Boolean(permanent) };
+
+    if (permanent) {
+        const res = await pages.deleteOne({ page_key: `custom:${slug}` }).setOptions({ includeDeleted: true });
+        return { deleted: Boolean(res.deletedCount), slug, permanent: true };
+    }
+
+    const record = await pages.findOne({ page_key: `custom:${slug}` });
+    if (!record) {
+        return { deleted: false, slug, permanent: false };
+    }
+    await record.softDelete();
+    return { deleted: true, slug, permanent: false };
 };
 
 export const syncCustomPagesFromNavItems = async (navPages = [], user_id = null) => {
@@ -399,7 +458,7 @@ export const syncCustomPagesFromNavItems = async (navPages = [], user_id = null)
         const slug = normalizeCustomSlug(c.url);
         if (!slug) continue;
         const page_key = `custom:${slug}`;
-        const existing = await pages.findOne({ where: { page_key } });
+        const existing = await pages.findOne({ page_key });
         if (!existing) {
             await upsertCustomPage({ slug, payload: { title: c.title }, user_id });
             createdSlugs.push(slug);
@@ -407,4 +466,3 @@ export const syncCustomPagesFromNavItems = async (navPages = [], user_id = null)
     }
     return createdSlugs;
 };
-

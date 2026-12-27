@@ -15,12 +15,13 @@ dotEnv.config();
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 
+import { getMongoUri } from "./config/db.js";
+
 function getMissingEnv() {
-    const required = ["JWT_SECRET"];
-    if (!process.env.DATABASE_URL) {
-        required.push("PG_HOST", "PG_DATABASE", "PG_USER");
-    }
-    return required.filter((key) => !process.env[key]);
+    const required = [];
+    if (!process.env.JWT_SECRET) required.push("JWT_SECRET");
+    if (!getMongoUri()) required.push("MONGODB_URI");
+    return required;
 }
 
 let cachedApp = null;
@@ -28,10 +29,10 @@ let dbReadyPromise = null;
 
 export async function ensureDbConnection() {
     if (!dbReadyPromise) {
-        dbReadyPromise = db.sequelize
-            .authenticate()
+        dbReadyPromise = db
+            .connect()
             .then(() => {
-                console.log("1. Database connection established successfully");
+                console.log("1. MongoDB connection established successfully");
             })
             .catch((err) => {
                 dbReadyPromise = null;

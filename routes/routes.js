@@ -144,7 +144,7 @@ router.put("/media/:id", auth(), mediaController.updateMedia);
 router.delete("/media/:id", auth(), mediaController.deleteMedia);
 
 // =========================================================================
-// FILE UTILITIES (Cloudflare R2 uploads & signed URLs)
+// FILE UTILITIES (ImageKit uploads & URL resolution)
 // =========================================================================
 router.post("/file/upload", auth(), utilsController.uploadImage);
 router.get("/file/config", auth(), utilsController.getMediaConfig);

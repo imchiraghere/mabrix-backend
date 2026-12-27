@@ -1,74 +1,33 @@
-export default (sequelize, DataTypes) => {
-    const Settings = sequelize.define(
-        "settings",
-        {
-            id: {
-                type: DataTypes.BIGINT,
-                autoIncrement: true,
-                primaryKey: true,
-            },
-            key: {
-                type: DataTypes.STRING(50),
-                allowNull: false,
-                defaultValue: "global",
-            },
-            header: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            footer: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            topbar: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            navbar: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            brand_assets: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            socials: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            company: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            seo: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            created_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-            updated_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-        },
-        {
-            tableName: "settings",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            deletedAt: "deleted_at",
-            paranoid: true,
-        },
-    );
+import mongoose from "mongoose";
+import { applyBaseSchema, baseSchemaOptions } from "./schema-helpers.js";
 
-    return Settings;
-};
+const settingSchema = new mongoose.Schema(
+    {
+        key: { type: String, required: true, default: "global", maxlength: 50 },
+        header: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        footer: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        topbar: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        navbar: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        brand_assets: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        socials: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        company: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        seo: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        created_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        updated_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        deleted_at: { type: Date, default: null },
+    },
+    baseSchemaOptions("settings"),
+);
+
+settingSchema.index(
+    { key: 1 },
+    {
+        name: "uq_settings_key",
+        unique: true,
+        partialFilterExpression: { deleted_at: null },
+    },
+);
+
+applyBaseSchema(settingSchema);
+
+export default mongoose.models.settings || mongoose.model("settings", settingSchema);

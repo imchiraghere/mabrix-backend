@@ -1,7 +1,7 @@
-import { Op, Sequelize } from "sequelize";
 import models from "../models/index.js";
+import { caseInsensitiveContains, caseInsensitiveExact, isValidObjectId } from "../models/schema-helpers.js";
 import AppError from "../utils/AppError.js";
-import { ENUMS, ERROR_NAMES, PAGE_KEYS, HTTP_STATUS, KEY_FIELDS } from "../services/const.js";
+import { ENUMS, PAGE_KEYS, HTTP_STATUS } from "../services/const.js";
 import { BLOG_MESSAGES } from "../services/messages.js";
 import { getPaginationParams, paginate } from "../services/common.js";
 import { bulkSaveRecords } from "../services/collection.js";
@@ -9,28 +9,46 @@ import { flattenRecord, flattenRecords, splitPayload, normalizeSlug, joinTitle }
 
 const { blogs } = models;
 
-// Light-weight projection used by list views: everything except the JSONB `data` column.
-const CARD_ATTRIBUTES_BASE = ["slug_url", "title", "title_dark", "title_light", "tag_title", "category", "date", "author", "author_role", "read_time", "reads_count", "bg_img", "desc", "status", "is_featured", "sort_order"];
-const CARD_ATTRIBUTES = [...CARD_ATTRIBUTES_BASE, [Sequelize.literal("\"blogs\".\"data\"->'tags'"), "tags"]];
+// Light-weight projection used by list views: everything except the full `data` object (keeps `data.tags`).
+const CARD_PROJECTION = {
+    slug_url: 1,
+    title: 1,
+    title_dark: 1,
+    title_light: 1,
+    tag_title: 1,
+    category: 1,
+    date: 1,
+    author: 1,
+    author_role: 1,
+    read_time: 1,
+    reads_count: 1,
+    bg_img: 1,
+    desc: 1,
+    status: 1,
+    is_featured: 1,
+    sort_order: 1,
+    "data.tags": 1,
+};
 const SEARCH_ATTRIBUTES = ["title", "title_dark", "title_light", "desc", "category"];
 
 const handleUniqueError = (error) => {
-    if (error?.name === ERROR_NAMES.SEQUELIZE_UNIQUE_CONSTRAINT_ERROR) {
+    if (error?.code === 11000) {
         throw new AppError(BLOG_MESSAGES.SLUG_EXISTS, HTTP_STATUS.CONFLICT);
     }
     throw error;
 };
 
-const getWhere = (filters = {}) => {
-    const where = {};
-    if (filters.published_only) where.status = ENUMS.PUBLISH_STATUS.PUBLISHED;
-    else if (filters.status) where.status = filters.status;
-    if (filters.category) where.category = filters.category;
-    if (filters.is_featured !== undefined) where.is_featured = [true, "true"].includes(filters.is_featured);
+const getFilter = (filters = {}) => {
+    const query = {};
+    if (filters.published_only) query.status = ENUMS.PUBLISH_STATUS.PUBLISHED;
+    else if (filters.status) query.status = filters.status;
+    if (filters.category) query.category = filters.category;
+    if (filters.is_featured !== undefined) query.is_featured = [true, "true"].includes(filters.is_featured);
     if (filters.search) {
-        where[Op.or] = SEARCH_ATTRIBUTES.map((attribute) => ({ [attribute]: { [Op.iLike]: `%${String(filters.search).trim()}%` } }));
+        const rx = caseInsensitiveContains(filters.search);
+        query.$or = SEARCH_ATTRIBUTES.map((attribute) => ({ [attribute]: rx }));
     }
-    return where;
+    return query;
 };
 
 export const createBlog = async (payload) => {
@@ -50,44 +68,56 @@ export const createBlog = async (payload) => {
 export const getBlogs = async (props = {}) => {
     const { filters = {} } = props;
     const { page, limit, offset } = getPaginationParams(filters);
-    const result = await blogs.findAndCountAll({
-        where: getWhere(filters),
-        attributes: filters.published_only ? CARD_ATTRIBUTES : undefined,
-        order: [["sort_order", KEY_FIELDS.SORT.ASC], [KEY_FIELDS.ID, KEY_FIELDS.SORT.ASC]],
-        limit,
-        offset,
-    });
-    return paginate({ rows: flattenRecords(result.rows), count: result.count }, { page, limit });
+    const filter = getFilter(filters);
+    const [rows, count] = await Promise.all([
+        blogs
+            .find(filter, filters.published_only ? CARD_PROJECTION : undefined)
+            .sort({ sort_order: 1, _id: 1 })
+            .skip(offset)
+            .limit(limit),
+        blogs.countDocuments(filter),
+    ]);
+    return paginate({ rows: flattenRecords(rows), count }, { page, limit });
 };
 
 export const getBlog = async (id) => {
-    const record = await blogs.findByPk(id);
+    if (!isValidObjectId(id)) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
+    const record = await blogs.findById(id);
     if (!record) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     return flattenRecord(record);
 };
 
-const RECENT_ATTRIBUTES = ["id", "slug_url", "title", "title_dark", "title_light", "tag_title", "desc", "bg_img", "date", "category", "read_time", "status"];
+const RECENT_PROJECTION = {
+    slug_url: 1,
+    title: 1,
+    title_dark: 1,
+    title_light: 1,
+    tag_title: 1,
+    desc: 1,
+    bg_img: 1,
+    date: 1,
+    category: 1,
+    read_time: 1,
+    status: 1,
+};
 
 /** Public blog detail: the article plus the 3 most recent other articles and the sidebar CTA configured in admin. */
 export const getBlogBySlug = async (slug, { published_only = true } = {}) => {
     const blog = await blogs.findOne({
-        where: {
-            [Op.and]: [
-                Sequelize.where(Sequelize.fn("lower", Sequelize.col("slug_url")), normalizeSlug(slug)),
-                ...(published_only ? [{ status: ENUMS.PUBLISH_STATUS.PUBLISHED }] : []),
-            ],
-        },
+        slug_url: caseInsensitiveExact(normalizeSlug(slug)),
+        ...(published_only ? { status: ENUMS.PUBLISH_STATUS.PUBLISHED } : {}),
     });
     if (!blog) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
 
     const [recent, page] = await Promise.all([
-        blogs.findAll({
-            where: { status: ENUMS.PUBLISH_STATUS.PUBLISHED, id: { [Op.ne]: blog.id } },
-            attributes: RECENT_ATTRIBUTES,
-            order: [["sort_order", KEY_FIELDS.SORT.ASC], [KEY_FIELDS.ID, KEY_FIELDS.SORT.ASC]],
-            limit: 3,
-        }),
-        models.pages.findOne({ where: { page_key: PAGE_KEYS.BLOGS }, attributes: ["sections"] }),
+        blogs
+            .find(
+                { status: ENUMS.PUBLISH_STATUS.PUBLISHED, _id: { $ne: blog._id } },
+                RECENT_PROJECTION,
+            )
+            .sort({ sort_order: 1, _id: 1 })
+            .limit(3),
+        models.pages.findOne({ page_key: PAGE_KEYS.BLOGS }, { sections: 1 }),
     ]);
 
     return {
@@ -102,11 +132,16 @@ export const getBlogBySlug = async (slug, { published_only = true } = {}) => {
 
 export const updateBlog = async ({ payload }) => {
     const { id, ...rest } = payload;
-    const record = await blogs.findByPk(id);
+    if (!isValidObjectId(id)) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
+    const record = await blogs.findById(id);
     if (!record) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     const { columns, data } = splitPayload(blogs, rest);
     try {
-        await record.update({ ...columns, ...(rest.updated_by && { updated_by: rest.updated_by }), data: { ...(record.data || {}), ...data } });
+        Object.assign(record, columns);
+        if (rest.updated_by) record.updated_by = rest.updated_by;
+        record.data = { ...(record.data || {}), ...data };
+        record.markModified("data");
+        await record.save();
         return flattenRecord(record);
     } catch (error) {
         handleUniqueError(error);
@@ -114,9 +149,10 @@ export const updateBlog = async ({ payload }) => {
 };
 
 export const deleteBlog = async (id) => {
-    const record = await blogs.findByPk(id);
+    if (!isValidObjectId(id)) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
+    const record = await blogs.findById(id);
     if (!record) throw new AppError(BLOG_MESSAGES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
-    return await record.destroy();
+    return await record.softDelete();
 };
 
 export const bulkSaveBlogs = async ({ items, user_id }) => {

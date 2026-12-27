@@ -1,69 +1,30 @@
-export default (sequelize, DataTypes) => {
-    const CapturingMoments = sequelize.define(
-        "capturing_moments",
-        {
-            id: {
-                type: DataTypes.BIGINT,
-                autoIncrement: true,
-                primaryKey: true,
-            },
-            media_type: {
-                type: DataTypes.STRING(10),
-                allowNull: false,
-                defaultValue: "photo",
-            },
-            title: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            tag: {
-                type: DataTypes.STRING(150),
-                allowNull: true,
-            },
-            img: {
-                type: DataTypes.TEXT,
-                allowNull: true,
-            },
-            video: {
-                type: DataTypes.TEXT,
-                allowNull: true,
-            },
-            alt: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            status: {
-                type: DataTypes.STRING(20),
-                allowNull: false,
-                defaultValue: "Published",
-            },
-            sort_order: {
-                type: DataTypes.INTEGER,
-                allowNull: false,
-                defaultValue: 0,
-            },
-            data: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            created_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-            updated_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-        },
-        {
-            tableName: "capturing_moments",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            deletedAt: "deleted_at",
-            paranoid: true,
-        },
-    );
+import mongoose from "mongoose";
+import { applyBaseSchema, baseSchemaOptions } from "./schema-helpers.js";
 
-    return CapturingMoments;
-};
+const capturingMomentSchema = new mongoose.Schema(
+    {
+        media_type: { type: String, required: true, default: "photo", maxlength: 10 },
+        title: { type: String, default: null, maxlength: 255 },
+        tag: { type: String, default: null, maxlength: 150 },
+        img: { type: String, default: null },
+        video: { type: String, default: null },
+        alt: { type: String, default: null, maxlength: 255 },
+        status: { type: String, required: true, default: "Published", maxlength: 20 },
+        sort_order: { type: Number, required: true, default: 0 },
+        data: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        created_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        updated_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        deleted_at: { type: Date, default: null },
+    },
+    baseSchemaOptions("capturing_moments"),
+);
+
+capturingMomentSchema.index(
+    { media_type: 1, status: 1, sort_order: 1, _id: 1 },
+    { name: "idx_capturing_moments_type_sort" },
+);
+
+applyBaseSchema(capturingMomentSchema);
+
+export default mongoose.models.capturing_moments ||
+    mongoose.model("capturing_moments", capturingMomentSchema);

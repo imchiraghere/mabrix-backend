@@ -1,76 +1,30 @@
-export default (sequelize, DataTypes) => {
-    const Testimonials = sequelize.define(
-        "testimonials",
-        {
-            id: {
-                type: DataTypes.BIGINT,
-                autoIncrement: true,
-                primaryKey: true,
-            },
-            title: {
-                type: DataTypes.STRING(255),
-                allowNull: false,
-                defaultValue: "",
-            },
-            role: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            rating: {
-                type: DataTypes.SMALLINT,
-                allowNull: false,
-                defaultValue: 5,
-            },
-            review: {
-                type: DataTypes.TEXT,
-                allowNull: false,
-                defaultValue: "",
-            },
-            image: {
-                type: DataTypes.TEXT,
-                allowNull: true,
-            },
-            alt: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            status: {
-                type: DataTypes.STRING(20),
-                allowNull: false,
-                defaultValue: "Published",
-            },
-            is_featured: {
-                type: DataTypes.BOOLEAN,
-                allowNull: false,
-                defaultValue: false,
-            },
-            sort_order: {
-                type: DataTypes.INTEGER,
-                allowNull: false,
-                defaultValue: 0,
-            },
-            data: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            created_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-            updated_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-        },
-        {
-            tableName: "testimonials",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            deletedAt: "deleted_at",
-            paranoid: true,
-        },
-    );
+import mongoose from "mongoose";
+import { applyBaseSchema, baseSchemaOptions } from "./schema-helpers.js";
 
-    return Testimonials;
-};
+const testimonialSchema = new mongoose.Schema(
+    {
+        title: { type: String, required: true, default: "", maxlength: 255 },
+        role: { type: String, default: null, maxlength: 255 },
+        rating: { type: Number, required: true, default: 5 },
+        review: { type: String, required: true, default: "" },
+        image: { type: String, default: null },
+        alt: { type: String, default: null, maxlength: 255 },
+        status: { type: String, required: true, default: "Published", maxlength: 20 },
+        is_featured: { type: Boolean, required: true, default: false },
+        sort_order: { type: Number, required: true, default: 0 },
+        data: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        created_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        updated_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        deleted_at: { type: Date, default: null },
+    },
+    baseSchemaOptions("testimonials"),
+);
+
+testimonialSchema.index(
+    { status: 1, sort_order: 1, _id: 1 },
+    { name: "idx_testimonials_status_sort" },
+);
+
+applyBaseSchema(testimonialSchema);
+
+export default mongoose.models.testimonials || mongoose.model("testimonials", testimonialSchema);

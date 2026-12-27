@@ -1,23 +1,21 @@
 import models from "../models/index.js";
-import { ENUMS, KEY_FIELDS } from "../services/const.js";
+import { ENUMS } from "../services/const.js";
 import { flattenRecords, joinTitle } from "../services/helper.js";
 
 const { pages, blogs, products, schemes } = models;
 
-const BASE_ATTRIBUTES = ["slug_url", "title", "title_dark", "title_light", "desc", "updated_at"];
+const BASE_PROJECTION = { slug_url: 1, title: 1, title_dark: 1, title_light: 1, desc: 1, updated_at: 1 };
 
 const COLLECTIONS = [
-    { key: "products", model: products, attributes: [...BASE_ATTRIBUTES, "shortDesc"] },
-    { key: "schemes", model: schemes, attributes: [...BASE_ATTRIBUTES, "shortDesc"] },
-    { key: "blogs", model: blogs, attributes: BASE_ATTRIBUTES },
+    { key: "products", model: products, projection: { ...BASE_PROJECTION, shortDesc: 1 } },
+    { key: "schemes", model: schemes, projection: { ...BASE_PROJECTION, shortDesc: 1 } },
+    { key: "blogs", model: blogs, projection: BASE_PROJECTION },
 ];
 
-const getPublishedLinks = async ({ model, attributes }) => {
-    const rows = await model.findAll({
-        where: { status: ENUMS.PUBLISH_STATUS.PUBLISHED },
-        attributes,
-        order: [["sort_order", KEY_FIELDS.SORT.ASC], [KEY_FIELDS.ID, KEY_FIELDS.SORT.ASC]],
-    });
+const getPublishedLinks = async ({ model, projection }) => {
+    const rows = await model
+        .find({ status: ENUMS.PUBLISH_STATUS.PUBLISHED }, projection)
+        .sort({ sort_order: 1, _id: 1 });
     return flattenRecords(rows).map((item) => ({
         slug_url: item.slug_url,
         title: joinTitle(item.title_dark, item.title_light, item.title),
@@ -27,7 +25,7 @@ const getPublishedLinks = async ({ model, attributes }) => {
 };
 
 const getPageEntries = async () => {
-    const rows = await pages.findAll({ attributes: ["page_key", "seo", "section_status", "updated_at"] });
+    const rows = await pages.find({}, { page_key: 1, seo: 1, section_status: 1, updated_at: 1 });
     return rows.map((row) => ({
         page_key: row.page_key,
         title: row.seo?.meta_title || "",

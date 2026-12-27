@@ -1,86 +1,31 @@
-export default (sequelize, DataTypes) => {
-    const Portfolios = sequelize.define(
-        "portfolios",
-        {
-            id: {
-                type: DataTypes.BIGINT,
-                autoIncrement: true,
-                primaryKey: true,
-            },
-            name: {
-                type: DataTypes.TEXT,
-                allowNull: true,
-            },
-            portfolio: {
-                type: DataTypes.TEXT,
-                allowNull: true,
-            },
-            capacity: {
-                type: DataTypes.STRING(100),
-                allowNull: true,
-            },
-            location: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            img: {
-                type: DataTypes.TEXT,
-                allowNull: true,
-            },
-            type: {
-                type: DataTypes.STRING(100),
-                allowNull: true,
-            },
-            client: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            year: {
-                type: DataTypes.STRING(10),
-                allowNull: true,
-            },
-            desc: {
-                type: DataTypes.TEXT,
-                field: "description",
-                allowNull: true,
-            },
-            status: {
-                type: DataTypes.STRING(20),
-                allowNull: false,
-                defaultValue: "Published",
-            },
-            is_featured: {
-                type: DataTypes.BOOLEAN,
-                allowNull: false,
-                defaultValue: false,
-            },
-            sort_order: {
-                type: DataTypes.INTEGER,
-                allowNull: false,
-                defaultValue: 0,
-            },
-            data: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            created_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-            updated_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-        },
-        {
-            tableName: "portfolios",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            deletedAt: "deleted_at",
-            paranoid: true,
-        },
-    );
+import mongoose from "mongoose";
+import { applyBaseSchema, baseSchemaOptions } from "./schema-helpers.js";
 
-    return Portfolios;
-};
+const portfolioSchema = new mongoose.Schema(
+    {
+        name: { type: String, default: null },
+        portfolio: { type: String, default: null },
+        capacity: { type: String, default: null, maxlength: 100 },
+        location: { type: String, default: null, maxlength: 255 },
+        img: { type: String, default: null },
+        type: { type: String, default: null, maxlength: 100 },
+        client: { type: String, default: null, maxlength: 255 },
+        year: { type: String, default: null, maxlength: 10 },
+        desc: { type: String, default: null },
+        status: { type: String, required: true, default: "Published", maxlength: 20 },
+        is_featured: { type: Boolean, required: true, default: false },
+        sort_order: { type: Number, required: true, default: 0 },
+        data: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        created_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        updated_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        deleted_at: { type: Date, default: null },
+    },
+    baseSchemaOptions("portfolios"),
+);
+
+portfolioSchema.index({ status: 1, sort_order: 1, _id: 1 }, { name: "idx_portfolios_status_sort" });
+portfolioSchema.index({ type: 1 }, { name: "idx_portfolios_type" });
+
+applyBaseSchema(portfolioSchema);
+
+export default mongoose.models.portfolios || mongoose.model("portfolios", portfolioSchema);

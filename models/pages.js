@@ -1,61 +1,40 @@
-export default (sequelize, DataTypes) => {
-    const Pages = sequelize.define(
-        "pages",
-        {
-            id: {
-                type: DataTypes.BIGINT,
-                autoIncrement: true,
-                primaryKey: true,
-            },
-            page_key: {
-                type: DataTypes.STRING(50),
-                allowNull: false,
-            },
-            slug_url: {
-                type: DataTypes.STRING(255),
-                allowNull: false,
-            },
-            title: {
-                type: DataTypes.STRING(255),
-                allowNull: true,
-            },
-            seo: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            sections: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            section_status: {
-                type: DataTypes.JSONB,
-                allowNull: false,
-                defaultValue: {},
-            },
-            status: {
-                type: DataTypes.STRING(20),
-                allowNull: false,
-                defaultValue: "Published",
-            },
-            created_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-            updated_by: {
-                type: DataTypes.BIGINT,
-                allowNull: true,
-            },
-        },
-        {
-            tableName: "pages",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            deletedAt: "deleted_at",
-            paranoid: true,
-        },
-    );
+import mongoose from "mongoose";
+import { applyBaseSchema, baseSchemaOptions } from "./schema-helpers.js";
 
-    return Pages;
-};
+const pageSchema = new mongoose.Schema(
+    {
+        page_key: { type: String, required: true, maxlength: 50 },
+        slug_url: { type: String, required: true, maxlength: 255 },
+        title: { type: String, default: null, maxlength: 255 },
+        seo: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        sections: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        section_status: { type: mongoose.Schema.Types.Mixed, required: true, default: () => ({}) },
+        status: { type: String, required: true, default: "Published", maxlength: 20 },
+        created_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        updated_by: { type: mongoose.Schema.Types.Mixed, default: null },
+        deleted_at: { type: Date, default: null },
+    },
+    baseSchemaOptions("pages"),
+);
+
+pageSchema.index(
+    { page_key: 1 },
+    {
+        name: "uq_pages_page_key",
+        unique: true,
+        partialFilterExpression: { deleted_at: null },
+    },
+);
+pageSchema.index(
+    { slug_url: 1 },
+    {
+        name: "uq_pages_slug_url",
+        unique: true,
+        collation: { locale: "en", strength: 2 },
+        partialFilterExpression: { deleted_at: null },
+    },
+);
+
+applyBaseSchema(pageSchema);
+
+export default mongoose.models.pages || mongoose.model("pages", pageSchema);

@@ -1,5 +1,5 @@
 import _ from "lodash";
-import { HTTP_STATUS, SEQUELIZE_ERROR_STATUS, SQLSTATE_CLASS_STATUS } from "../services/const.js";
+import { HTTP_STATUS, MONGO_ERROR_STATUS, MONGO_ERROR_CODE_STATUS } from "../services/const.js";
 
 export const errorHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err);
@@ -7,13 +7,22 @@ export const errorHandler = (err, req, res, next) => {
     const status =
         err.statusCode ||
         err.status ||
-        SEQUELIZE_ERROR_STATUS[err.name] ||
-        SQLSTATE_CLASS_STATUS[_.toString(_.get(err, "parent.code")).slice(0, 2)] ||
+        MONGO_ERROR_CODE_STATUS[err.code] ||
+        MONGO_ERROR_STATUS[err.name] ||
         HTTP_STATUS.INTERNAL_SERVER_ERROR;
-    const dbErrors = _.map(err.errors, "message");
+
+    const dbErrors = err.errors && typeof err.errors === "object"
+        ? _.map(Object.values(err.errors), "message").filter(Boolean)
+        : [];
+
+    let message = !_.isEmpty(dbErrors) ? dbErrors.join(", ") : err.message || "Internal Server Error";
+    if (err.code === 11000 && err.keyPattern) {
+        const keys = Object.keys(err.keyPattern).join(", ");
+        message = `Duplicate value for unique field(s): ${keys}`;
+    }
 
     return res.status(Number(status) || HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
-        error: !_.isEmpty(dbErrors) ? dbErrors.join() : err.message || "Internal Server Error",
+        error: message,
         code: err.code,
         details: err.details,
     });
