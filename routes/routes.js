@@ -12,6 +12,7 @@ import * as productsController from "../controllers/controller.products.js";
 import * as schemesController from "../controllers/controller.schemes.js";
 import * as portfoliosController from "../controllers/controller.portfolios.js";
 import * as testimonialsController from "../controllers/controller.testimonials.js";
+import * as popupsController from "../controllers/controller.popups.js";
 import * as capturingMomentsController from "../controllers/controller.capturing_moments.js";
 import * as utilsController from "../controllers/controller.utils.js";
 import * as mediaController from "../controllers/controller.media.js";
@@ -34,6 +35,7 @@ router.get("/public/schemes", schemesController.getPublicSchemes);
 router.get("/public/schemes/:slug_url", schemesController.getPublicScheme);
 router.get("/public/portfolios", portfoliosController.getPublicPortfolios);
 router.get("/public/testimonials", testimonialsController.getPublicTestimonials);
+router.get("/public/popups", popupsController.getPublicPopups);
 router.get("/public/capturing-moments", capturingMomentsController.getPublicMoments);
 
 // =========================================================================
@@ -120,6 +122,16 @@ router.put("/testimonials/bulk", auth(), requirePermission(PERMISSIONS.MANAGE_TE
 router.get("/testimonials/:id", auth(), requirePermission(PERMISSIONS.MANAGE_TESTIMONIALS), testimonialsController.getTestimonial);
 router.put("/testimonials/:id", auth(), requirePermission(PERMISSIONS.MANAGE_TESTIMONIALS), testimonialsController.updateTestimonial);
 router.delete("/testimonials/:id", auth(), requirePermission(PERMISSIONS.MANAGE_TESTIMONIALS), testimonialsController.deleteTestimonial);
+
+// =========================================================================
+// POP-UPS (Website Welcome / Offer Pop-ups)
+// =========================================================================
+router.get("/popups", auth(), requirePermission(PERMISSIONS.MANAGE_POPUPS), popupsController.getPopups);
+router.post("/popups", auth(), requirePermission(PERMISSIONS.MANAGE_POPUPS), popupsController.createPopup);
+router.put("/popups/bulk", auth(), requirePermission(PERMISSIONS.MANAGE_POPUPS), popupsController.bulkSavePopups);
+router.get("/popups/:id", auth(), requirePermission(PERMISSIONS.MANAGE_POPUPS), popupsController.getPopup);
+router.put("/popups/:id", auth(), requirePermission(PERMISSIONS.MANAGE_POPUPS), popupsController.updatePopup);
+router.delete("/popups/:id", auth(), requirePermission(PERMISSIONS.MANAGE_POPUPS), popupsController.deletePopup);
 
 // =========================================================================
 // CAPTURING MOMENTS (photos and videos)

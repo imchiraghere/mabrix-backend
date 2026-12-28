@@ -4,6 +4,7 @@ import blogs from "./blogs.js";
 import capturing_moments from "./capturing_moments.js";
 import media_files from "./media_files.js";
 import pages from "./pages.js";
+import popups from "./popups.js";
 import portfolios from "./portfolios.js";
 import products from "./products.js";
 import schemes from "./schemes.js";
@@ -19,6 +20,7 @@ const db = {
     capturing_moments,
     media_files,
     pages,
+    popups,
     portfolios,
     products,
     schemes,

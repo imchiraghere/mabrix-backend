@@ -69,6 +69,10 @@ export const TESTIMONIAL_MESSAGES = Object.freeze({
   NOT_FOUND: "Testimonial not found.",
 });
 
+export const POPUP_MESSAGES = Object.freeze({
+  NOT_FOUND: "Popup not found.",
+});
+
 export const MOMENT_MESSAGES = Object.freeze({
   NOT_FOUND: "Capturing moment not found.",
   INVALID_MEDIA_TYPE: "media_type must be 'photo' or 'video'.",
