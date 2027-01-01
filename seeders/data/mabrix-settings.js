@@ -7,6 +7,8 @@ export const MABRIX_SETTINGS = {
   },
   header: {
     is_active: true,
+    logo_display_mode: "both",
+    logo_height: 64,
     logo_title: "MABRIX",
     logo_desc: "DIGITAL CONNECT",
     loadingText: "Loading MABRIX Digital Connect...",
